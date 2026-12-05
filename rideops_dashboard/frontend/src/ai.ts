@@ -1,26 +1,45 @@
 /**
- * Thin wrapper around the Groq Chat Completions API (OpenAI-compatible).
- * Key is read from VITE_GROQ_API_KEY in .env.local.
- * Both features degrade gracefully — if the key is missing the UI shows a
- * "configure key" message instead of breaking.
+ * Groq Chat Completions API wrapper.
+ *
+ * Key source priority:
+ *   1. VITE_GROQ_API_KEY build-time env var (works locally with .env.local)
+ *   2. localStorage key "groq_api_key" (set by the UI key input — works on any deployment)
+ *
+ * This means the app works both locally (env var) and on Vercel (localStorage),
+ * without needing to bake the key into the build.
  */
 
-const KEY = import.meta.env.VITE_GROQ_API_KEY as string | undefined;
-
-// Best chat model available on this Groq key
+const BUILD_KEY = import.meta.env.VITE_GROQ_API_KEY as string | undefined;
+const LS_KEY = "groq_api_key";
 const MODEL = "openai/gpt-oss-120b";
 
+export function getKey(): string {
+  if (BUILD_KEY && BUILD_KEY.trim().length > 10) return BUILD_KEY.trim();
+  try {
+    return (localStorage.getItem(LS_KEY) ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function saveKey(key: string) {
+  try {
+    localStorage.setItem(LS_KEY, key.trim());
+  } catch {}
+}
+
 export function aiAvailable(): boolean {
-  return !!(KEY && KEY.trim().length > 10);
+  return getKey().length > 10;
 }
 
 async function chat(system: string, user: string, maxTokens = 600): Promise<string> {
-  if (!aiAvailable()) throw new Error("No Groq API key configured.");
+  const key = getKey();
+  if (!key) throw new Error("No Groq API key configured.");
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${KEY}`,
+      Authorization: `Bearer ${key}`,
     },
     body: JSON.stringify({
       model: MODEL,
@@ -122,20 +141,19 @@ Rules:
 - End with one concrete thing the support lead should focus on this week.
 - Do not use jargon. Do not use bullet points. Write in flowing sentences.`;
 
-  const pct = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(0)}%`);
-  const hrs = (x: number | null) => (x === null ? "n/a" : x >= 48 ? `${(x / 24).toFixed(1)} days` : `${x.toFixed(0)} hours`);
-  const delta =
-    ctx.prevOpenAtEnd !== null && ctx.openAtEnd !== null ? ` (was ${ctx.prevOpenAtEnd} last week)` : "";
+  const p = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(0)}%`);
+  const h = (x: number | null) => (x === null ? "n/a" : x >= 48 ? `${(x / 24).toFixed(1)} days` : `${x.toFixed(0)} hours`);
+  const delta = ctx.prevOpenAtEnd !== null && ctx.openAtEnd !== null ? ` (was ${ctx.prevOpenAtEnd} last week)` : "";
 
   const user = `Week: ${ctx.weekLabel}
 Tickets raised: ${ctx.created}, escalated: ${ctx.escalated}
 
 Metrics vs targets:
 - Open tickets at week end: ${ctx.openAtEnd ?? "n/a"}${delta} — target ≤ ${ctx.openTarget}
-- Avoidable escalations (bounced back): ${pct(ctx.avoidableShare)} — target ≤ ${pct(ctx.avoidableTarget)}
-- Escalations bounced 2+ times: ${pct(ctx.pingPongShare)} — target ≤ ${pct(ctx.pingPongTarget)}
-- Median time to close escalated ticket: ${hrs(ctx.medianCloseEsc)} — target ≤ ${hrs(ctx.medianCloseTarget)}
-- Reopen rate: ${pct(ctx.reopenRate)} — target ≤ ${pct(ctx.reopenTarget)}
+- Avoidable escalations (bounced back): ${p(ctx.avoidableShare)} — target ≤ ${p(ctx.avoidableTarget)}
+- Escalations bounced 2+ times: ${p(ctx.pingPongShare)} — target ≤ ${p(ctx.pingPongTarget)}
+- Median time to close escalated ticket: ${h(ctx.medianCloseEsc)} — target ≤ ${h(ctx.medianCloseTarget)}
+- Reopen rate: ${p(ctx.reopenRate)} — target ≤ ${p(ctx.reopenTarget)}
 - CSAT: ${ctx.csat?.toFixed(2) ?? "n/a"} — target ≥ ${ctx.csatTarget}
 
 Write the digest now.`;

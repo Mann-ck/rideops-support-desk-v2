@@ -371,7 +371,7 @@ function CheckPanel({
           </h2>
           {!aiAvailable() ? (
             <span className="muted-text" style={{ fontSize: 12.5 }}>
-              Add <code>VITE_GROQ_API_KEY=gsk_…</code> to <code>.env.local</code> to enable
+              Click <b>AI · Enable</b> in the top bar to activate
             </span>
           ) : (
             <button className="btn" onClick={draftWithAI} disabled={aiDrafting}>

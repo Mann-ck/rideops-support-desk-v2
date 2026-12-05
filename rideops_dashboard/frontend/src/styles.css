@@ -199,7 +199,68 @@ table { font-variant-numeric: tabular-nums; }
 .note { background: #f7f6f2; border: 1px solid var(--line-2); padding: 12px; margin: 0; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; line-height: 1.5; }
 .nowrap { white-space: nowrap; }
 
-/* ---- AI features ---- */
+/* ---- AI key widget in topbar ---- */
+.ai-key-btn {
+  align-self: center;
+  background: none;
+  border: 1px solid #5a6068;
+  color: #c9ccd0;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ai-key-btn:hover { border-color: #c9ccd0; color: #fff; }
+.ai-key-input {
+  align-self: center;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.ai-key-field {
+  font: inherit;
+  font-size: 13px;
+  background: #2a3038;
+  border: 1px solid #5a6068;
+  color: #fff;
+  padding: 4px 8px;
+  width: 240px;
+  border-radius: 2px;
+}
+.ai-key-field:focus { outline: none; border-color: #7c3aed; }
+.ai-key-save {
+  font: inherit;
+  font-size: 13px;
+  background: #7c3aed;
+  border: none;
+  color: #fff;
+  padding: 4px 10px;
+  cursor: pointer;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.ai-key-save:hover { background: #6d28d9; }
+.ai-key-cancel {
+  font: inherit;
+  background: none;
+  border: none;
+  color: #c9ccd0;
+  cursor: pointer;
+  padding: 4px 6px;
+  font-size: 14px;
+}
+.ai-key-active {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #a78bfa;
+  white-space: nowrap;
+}
 .ai-panel { border-color: #c5b8e8; background: #faf8ff; }
 .ai-badge {
   display: inline-block;

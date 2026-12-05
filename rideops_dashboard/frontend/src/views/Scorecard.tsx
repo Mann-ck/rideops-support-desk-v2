@@ -23,9 +23,12 @@ const METRICS: Metric[] = [
   { key: "csat", label: "Average CSAT of tickets closed", role: "Guardrail", target: TARGETS.csat, fmt: (x) => num(x, 2), lowerIsBetter: false },
 ];
 
-export function Scorecard({ tickets }: { tickets: Ticket[] }) {
+export function Scorecard({ tickets }: { tickets: Ticket[]; onAiReady?: () => void }) {
   const weeks = useMemo(() => weeklyScorecard(tickets), [tickets]);
   const meets = (m: Metric, v: number | null) => (v === null ? null : m.lowerIsBetter ? v <= m.target : v >= m.target);
+
+  // Re-check aiAvailable on every render so the button appears as soon as the key is saved
+  const hasAi = aiAvailable();
 
   // AI digest state — keyed by week index so each week gets its own digest
   const [digestWeekIdx, setDigestWeekIdx] = useState<number | null>(null);
@@ -102,9 +105,9 @@ export function Scorecard({ tickets }: { tickets: Ticket[] }) {
             <span className="ai-badge">AI</span>
             Weekly digest for leadership
           </h2>
-          {!aiAvailable() ? (
+          {!hasAi ? (
             <span className="muted-text" style={{ fontSize: 12.5 }}>
-              Add <code>VITE_GROQ_API_KEY=gsk_…</code> to <code>.env.local</code> to enable
+              Click <b>AI · Enable</b> in the top bar to activate
             </span>
           ) : (
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -156,7 +159,7 @@ export function Scorecard({ tickets }: { tickets: Ticket[] }) {
               {weeks.map((w, i) => (
                 <th
                   key={w.weekStart}
-                  className={`n ${w.partial ? "muted-text" : ""} ${i === selectedIdx && aiAvailable() ? "week-selected" : ""}`}
+                  className={`n ${w.partial ? "muted-text" : ""} ${i === selectedIdx && hasAi ? "week-selected" : ""}`}
                 >
                   {day(w.weekStart)}
                   {w.partial ? "*" : ""}
