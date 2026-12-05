@@ -380,7 +380,7 @@ function CheckPanel({
           )}
         </div>
         <p className="panel-note" style={{ marginBottom: 8 }}>
-          Sends the ticket details, your filled-in checks and history to Groq (Llama 3.3 70B). Review and edit before sending — the AI
+          Sends the ticket details, your filled-in checks and history to Groq (GPT-OSS 120B). Review and edit before sending — the AI
           cannot see the actual RideOps system, only what is in this ticket and the data file.
         </p>
         {aiError && <div className="verdict tone-warn" style={{ marginBottom: 8 }}><div className="verdict-title">Error</div><div>{aiError}</div></div>}

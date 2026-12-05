@@ -131,7 +131,7 @@ export function Scorecard({ tickets }: { tickets: Ticket[] }) {
           )}
         </div>
         <p className="panel-note" style={{ marginBottom: 8 }}>
-          Sends that week's six scorecard metrics to Groq (Llama 3.3 70B) and gets back a 4-sentence plain-English summary for Ritika's
+          Sends that week's six scorecard metrics to Groq (GPT-OSS 120B) and gets back a 4-sentence plain-English summary for Ritika's
           Monday review. No ticket content leaves the browser — only the aggregated numbers.
         </p>
         {digestError && (

@@ -7,8 +7,8 @@
 
 const KEY = import.meta.env.VITE_GROQ_API_KEY as string | undefined;
 
-// Groq's fastest model with strong instruction-following
-const MODEL = "llama-3.3-70b-versatile";
+// Best chat model available on this Groq key
+const MODEL = "openai/gpt-oss-120b";
 
 export function aiAvailable(): boolean {
   return !!(KEY && KEY.trim().length > 10);
