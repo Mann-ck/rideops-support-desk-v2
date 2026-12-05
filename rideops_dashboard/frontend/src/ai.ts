@@ -1,26 +1,30 @@
 /**
- * Thin wrapper around the OpenAI Chat Completions API.
- * The key is read from the VITE_OPENAI_KEY env variable (set in .env.local).
- * Both functions return null if no key is configured so the UI can degrade gracefully.
+ * Thin wrapper around the Groq Chat Completions API (OpenAI-compatible).
+ * Key is read from VITE_GROQ_API_KEY in .env.local.
+ * Both features degrade gracefully — if the key is missing the UI shows a
+ * "configure key" message instead of breaking.
  */
 
-const KEY = import.meta.env.VITE_OPENAI_KEY as string | undefined;
+const KEY = import.meta.env.VITE_GROQ_API_KEY as string | undefined;
+
+// Groq's fastest model with strong instruction-following
+const MODEL = "llama-3.3-70b-versatile";
 
 export function aiAvailable(): boolean {
   return !!(KEY && KEY.trim().length > 10);
 }
 
-async function chat(system: string, user: string): Promise<string> {
-  if (!aiAvailable()) throw new Error("No OpenAI API key configured.");
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+async function chat(system: string, user: string, maxTokens = 600): Promise<string> {
+  if (!aiAvailable()) throw new Error("No Groq API key configured.");
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${KEY}`,
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
-      max_tokens: 600,
+      model: MODEL,
+      max_tokens: maxTokens,
       temperature: 0.3,
       messages: [
         { role: "system", content: system },
@@ -30,7 +34,7 @@ async function chat(system: string, user: string): Promise<string> {
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`OpenAI error ${res.status}: ${err}`);
+    throw new Error(`Groq error ${res.status}: ${err}`);
   }
   const json = await res.json();
   return (json.choices?.[0]?.message?.content ?? "").trim();
@@ -57,16 +61,12 @@ export interface NoteContext {
 export async function draftEscalationNote(ctx: NoteContext): Promise<string> {
   const system = `You are a support operations assistant for RideOps, a corporate employee-transport platform.
 Your job is to write a clear, concise escalation note that an L1 support agent will send to the engineering team.
-Write in plain English. Be specific. Never invent details not in the context. 
+Write in plain English. Be specific. Never invent details not in the context.
 Structure: one short paragraph describing the issue and its business impact, then a bullet list of what L1 already checked, then a bullet list of technical details engineering needs.
 Do not add greetings or sign-offs.`;
 
-  const detailLines = ctx.details
-    .map((d) => `  - ${d.label}: ${d.value || "not provided"}`)
-    .join("\n");
-  const checkLines = ctx.checks
-    .map((c) => `  [${c.done ? "x" : " "}] ${c.label}`)
-    .join("\n");
+  const checkLines = ctx.checks.map((c) => `  [${c.done ? "x" : " "}] ${c.label}`).join("\n");
+  const detailLines = ctx.details.map((d) => `  - ${d.label}: ${d.value || "not provided"}`).join("\n");
   const historyNote =
     ctx.recentEscalations.length > 0
       ? `Related escalations in the last 14 days: ${ctx.recentEscalations.map((r) => `${r.id} (${r.outcome})`).join(", ")}.`
@@ -87,7 +87,7 @@ History: ${historyNote}
 
 Write the escalation note now.`;
 
-  return chat(system, user);
+  return chat(system, user, 600);
 }
 
 // ---------------------------------------------------------------------------
@@ -125,9 +125,7 @@ Rules:
   const pct = (x: number | null) => (x === null ? "n/a" : `${(x * 100).toFixed(0)}%`);
   const hrs = (x: number | null) => (x === null ? "n/a" : x >= 48 ? `${(x / 24).toFixed(1)} days` : `${x.toFixed(0)} hours`);
   const delta =
-    ctx.prevOpenAtEnd !== null && ctx.openAtEnd !== null
-      ? ` (was ${ctx.prevOpenAtEnd} last week)`
-      : "";
+    ctx.prevOpenAtEnd !== null && ctx.openAtEnd !== null ? ` (was ${ctx.prevOpenAtEnd} last week)` : "";
 
   const user = `Week: ${ctx.weekLabel}
 Tickets raised: ${ctx.created}, escalated: ${ctx.escalated}
@@ -142,5 +140,5 @@ Metrics vs targets:
 
 Write the digest now.`;
 
-  return chat(system, user);
+  return chat(system, user, 300);
 }

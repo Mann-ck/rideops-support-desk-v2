@@ -104,7 +104,7 @@ export function Scorecard({ tickets }: { tickets: Ticket[] }) {
           </h2>
           {!aiAvailable() ? (
             <span className="muted-text" style={{ fontSize: 12.5 }}>
-              Add <code>VITE_OPENAI_KEY=sk-…</code> to <code>.env.local</code> to enable
+              Add <code>VITE_GROQ_API_KEY=gsk_…</code> to <code>.env.local</code> to enable
             </span>
           ) : (
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -131,7 +131,7 @@ export function Scorecard({ tickets }: { tickets: Ticket[] }) {
           )}
         </div>
         <p className="panel-note" style={{ marginBottom: 8 }}>
-          Sends that week's six scorecard metrics to GPT-4o mini and gets back a 4-sentence plain-English summary for Ritika's
+          Sends that week's six scorecard metrics to Groq (Llama 3.3 70B) and gets back a 4-sentence plain-English summary for Ritika's
           Monday review. No ticket content leaves the browser — only the aggregated numbers.
         </p>
         {digestError && (

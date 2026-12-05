@@ -371,7 +371,7 @@ function CheckPanel({
           </h2>
           {!aiAvailable() ? (
             <span className="muted-text" style={{ fontSize: 12.5 }}>
-              Add <code>VITE_OPENAI_KEY=sk-…</code> to <code>.env.local</code> to enable
+              Add <code>VITE_GROQ_API_KEY=gsk_…</code> to <code>.env.local</code> to enable
             </span>
           ) : (
             <button className="btn" onClick={draftWithAI} disabled={aiDrafting}>
@@ -380,7 +380,7 @@ function CheckPanel({
           )}
         </div>
         <p className="panel-note" style={{ marginBottom: 8 }}>
-          Sends the ticket details, your filled-in checks and history to GPT-4o mini. Review and edit before sending — the AI
+          Sends the ticket details, your filled-in checks and history to Groq (Llama 3.3 70B). Review and edit before sending — the AI
           cannot see the actual RideOps system, only what is in this ticket and the data file.
         </p>
         {aiError && <div className="verdict tone-warn" style={{ marginBottom: 8 }}><div className="verdict-title">Error</div><div>{aiError}</div></div>}

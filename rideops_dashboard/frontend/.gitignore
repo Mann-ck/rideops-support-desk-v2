@@ -2,3 +2,5 @@ node_modules
 dist
 src/data/tickets.csv
 .env.local
+
+.vercel
