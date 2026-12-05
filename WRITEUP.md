@@ -50,9 +50,17 @@ Rough size of the prize: replaying Q3 as if L1 had handled config, how-to, dupli
 
 It advises and does not block: a related ticket also appeared on real bugs, so the agent compares rather than being stopped.
 
+**AI layer (openai/gpt-oss on Groq).** Code calculates every figure; AI handles the text work.
+- Triage a raw client message into category, priority and a first reply.
+- Fill required details from the agent's notes (only values it can quote from them), list what to ask, and draft the engineering note and client update.
+- Compare the ticket with similar escalations from the last 14 days.
+- Write the weekly briefing automatically, plan the lead's riskiest open tickets, and answer plain-English questions by choosing a query that the dashboard runs.
+
+The agent still ticks the checks and sends every message. The AI features have not yet been evaluated on real agent work; the pilot should record how often their suggestions are accepted or corrected.
+
 **Supporting views:** Open queue ranked by risk for Meera, Agents view for coaching, Weekly scorecard for Ritika, Diagnosis for the story.
 
-**Left out on purpose:** auto-routing or ML classification (the data shows no predictive signal in the issue text), integrations with a ticketing tool, logins. These are for after the gate proves it works.
+**Left out on purpose:** auto-routing, automatic sending, and predicting engineering's verdict (past outcomes for the same issue text did not predict it), integrations with a ticketing tool, logins. These are for after the gate proves it works.
 
 ## 4. Next four weeks
 

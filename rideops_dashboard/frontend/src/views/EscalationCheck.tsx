@@ -11,7 +11,8 @@ import {
 } from "../metrics";
 import { CHECKLISTS, FALLBACK } from "../checklists";
 import { day, hrs, stamp } from "../fmt";
-import { aiAvailable, draftEscalationNote } from "../ai";
+import { CopyButton } from "../components/Ai";
+import { Assistant, DuplicateFinder, IntakePanel, type IntakeResult } from "./AiCheck";
 
 interface Props {
   tickets: Ticket[];
@@ -30,6 +31,14 @@ export function EscalationCheck({ tickets, selectedId, onSelect }: Props) {
   const [query, setQuery] = useState("");
   const [manualCat, setManualCat] = useState("");
   const [manualDesc, setManualDesc] = useState("");
+  const [intake, setIntake] = useState<IntakeResult | null>(null);
+
+  const useIntake = (r: IntakeResult) => {
+    setIntake(r);
+    onSelect(null);
+    setManualCat(r.category);
+    setManualDesc(r.known ? r.matchedIssue : r.summary);
+  };
 
   const openL1 = useMemo(
     () => tickets.filter((t) => t.finalClosedAt === null && !/engineering/i.test(t.status)).sort((a, b) => a.createdAt - b.createdAt),
@@ -60,6 +69,19 @@ export function EscalationCheck({ tickets, selectedId, onSelect }: Props) {
     <div className="split">
       <aside className="panel picker">
         <h2>Ticket to check</h2>
+        {selectedId && (
+          <button
+            className="btn ghost new-message"
+            onClick={() => {
+              onSelect(null);
+              setManualCat("");
+              setManualDesc("");
+              setIntake(null);
+            }}
+          >
+            New client message
+          </button>
+        )}
         <input
           className="input"
           placeholder="Search ticket ID, client or issue"
@@ -112,6 +134,7 @@ export function EscalationCheck({ tickets, selectedId, onSelect }: Props) {
             }}
           >
             <option value="">Issue</option>
+            {manualDesc && !descriptions.includes(manualDesc) && <option>{manualDesc}</option>}
             {descriptions.map((d) => (
               <option key={d}>{d}</option>
             ))}
@@ -120,13 +143,27 @@ export function EscalationCheck({ tickets, selectedId, onSelect }: Props) {
       </aside>
 
       <div className="stack">
+        {!selected && <IntakePanel tickets={tickets} onResult={useIntake} />}
+        {intake && !selected && manualCat === intake.category && (
+          <section className="panel ai-panel">
+            <h2>
+              Suggested: {intake.category} · {intake.priority}
+            </h2>
+            <p>{intake.priorityReason}</p>
+            <p className="panel-note">{intake.known ? "Matched to a known issue, so its history is shown below." : "No known issue matched, so there is no exact history for it."}</p>
+            <h3>Reply to the client</h3>
+            <pre className="note ai-note">{intake.clientReply}</pre>
+            <CopyButton text={intake.clientReply} label="Copy reply" />
+          </section>
+        )}
         {subject ? (
           <CheckPanel
-            key={(selected?.id ?? "") + subject.description}
+            key={(selected?.id ?? "") + subject.category + subject.description + (!selected && intake ? intake.message : "")}
             tickets={tickets}
             ticket={selected}
             category={subject.category}
             description={subject.description}
+            initialNotes={!selected && intake ? intake.message : ""}
             before={selected && selected.finalClosedAt !== null ? selected.createdAt : asOf}
           />
         ) : (
@@ -151,25 +188,22 @@ function CheckPanel({
   category,
   description,
   before,
+  initialNotes,
 }: {
   tickets: Ticket[];
   ticket: Ticket | null;
   category: string;
   description: string;
   before: number;
+  initialNotes: string;
 }) {
   const h = useMemo(() => issueHistory(tickets, description, category, before, ticket?.id), [tickets, description, category, before, ticket]);
   const list = CHECKLISTS[category] ?? FALLBACK;
   const rec = recommend(h, !!list.notEng);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [copied, setCopied] = useState(false);
 
-  // AI draft state
-  const [aiDrafting, setAiDrafting] = useState(false);
-  const [aiNote, setAiNote] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiCopied, setAiCopied] = useState(false);
+  const [notes, setNotes] = useState(initialNotes);
 
   const missing = list.required.filter((r) => !(answers[r] ?? "").trim());
   const checksDone = list.checks.filter((c) => done[c]).length;
@@ -191,43 +225,6 @@ function CheckPanel({
   ]
     .filter((l) => l !== "")
     .join("\n");
-
-  const copy = async (text: string, setCopiedFlag: (v: boolean) => void) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedFlag(true);
-      setTimeout(() => setCopiedFlag(false), 1500);
-    } catch {
-      setCopiedFlag(false);
-    }
-  };
-
-  const draftWithAI = async () => {
-    setAiDrafting(true);
-    setAiError(null);
-    setAiNote(null);
-    try {
-      const note = await draftEscalationNote({
-        ticketId: ticket?.id ?? "(new ticket)",
-        clientName: ticket?.clientName ?? "unknown",
-        tier: ticket?.tier ?? "",
-        priority: ticket?.priority ?? "",
-        raisedAt: ticket ? stamp(ticket.createdAt) : "",
-        category,
-        description,
-        checks: list.checks.map((c) => ({ label: c, done: !!done[c] })),
-        details: list.required.map((r) => ({ label: r, value: (answers[r] ?? "").trim() })),
-        recentEscalations: h.recent.slice(0, 4).map((r) => ({ id: r.engTicketId || r.id, outcome: r.outcome })),
-        timesSeenBefore: h.seen,
-        timesSolvedAtL1: h.solvedAtL1,
-      });
-      setAiNote(note);
-    } catch (e) {
-      setAiError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setAiDrafting(false);
-    }
-  };
 
   return (
     <>
@@ -257,6 +254,20 @@ function CheckPanel({
           </div>
         )}
       </section>
+
+      <Assistant
+        ticket={ticket}
+        category={category}
+        description={description}
+        checks={list.checks.map((c) => ({ label: c, done: !!done[c] }))}
+        required={list.required}
+        answers={answers}
+        notes={notes}
+        ready={ready}
+        onNotes={setNotes}
+        onFill={(found) => setAnswers((prev) => ({ ...found, ...Object.fromEntries(Object.entries(prev).filter(([, v]) => v.trim())) }))}
+      />
+      <DuplicateFinder tickets={tickets} ticket={ticket} category={category} description={description} notes={notes} before={before} />
 
       <div className="grid-2">
         <section className="panel">
@@ -355,47 +366,11 @@ function CheckPanel({
           <span className={ready ? "ok-text" : "warn-text"}>
             {ready ? "Ready to send" : `Not ready: ${list.checks.length - checksDone} check(s) and ${missing.length} detail(s) left`}
           </span>
-          <button className="btn" onClick={() => copy(structuredNote, setCopied)} disabled={!ready}>
-            {copied ? "Copied" : "Copy note"}
-          </button>
+          <CopyButton text={structuredNote} label="Copy note" disabled={!ready} />
         </div>
         <pre className="note">{structuredNote}</pre>
       </section>
 
-      {/* AI-drafted note */}
-      <section className="panel ai-panel">
-        <div className="note-head">
-          <h2>
-            <span className="ai-badge">AI</span>
-            Draft with AI
-          </h2>
-          {!aiAvailable() ? (
-            <span className="muted-text" style={{ fontSize: 12.5 }}>
-              Click <b>AI · Enable</b> in the top bar to activate
-            </span>
-          ) : (
-            <button className="btn" onClick={draftWithAI} disabled={aiDrafting}>
-              {aiDrafting ? "Drafting…" : aiNote ? "Re-draft" : "Draft note"}
-            </button>
-          )}
-        </div>
-        <p className="panel-note" style={{ marginBottom: 8 }}>
-          Sends the ticket details, your filled-in checks and history to Groq (GPT-OSS 120B). Review and edit before sending — the AI
-          cannot see the actual RideOps system, only what is in this ticket and the data file.
-        </p>
-        {aiError && <div className="verdict tone-warn" style={{ marginBottom: 8 }}><div className="verdict-title">Error</div><div>{aiError}</div></div>}
-        {aiNote && (
-          <>
-            <pre className="note ai-note">{aiNote}</pre>
-            <div style={{ marginTop: 8, display: "flex", gap: 10, alignItems: "center" }}>
-              <button className="btn ghost" onClick={() => copy(aiNote, setAiCopied)}>
-                {aiCopied ? "Copied" : "Copy AI note"}
-              </button>
-              <span className="muted-text" style={{ fontSize: 12 }}>Always review before sending.</span>
-            </div>
-          </>
-        )}
-      </section>
     </>
   );
 }

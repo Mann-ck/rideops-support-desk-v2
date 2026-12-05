@@ -1,6 +1,6 @@
 {
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "installCommand": "npm install --ignore-scripts && node node_modules/esbuild/install.js",
-  "framework": "vite"
+  "buildCommand": "cd rideops_dashboard/frontend && npm run build",
+  "outputDirectory": "rideops_dashboard/frontend/dist",
+  "installCommand": "cd rideops_dashboard/frontend && npm install --ignore-scripts && node node_modules/esbuild/install.js",
+  "framework": null
 }

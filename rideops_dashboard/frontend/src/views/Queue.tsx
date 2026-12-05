@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import type { Ticket } from "../data";
 import { openQueue } from "../metrics";
+import { type QueuePlan, ai } from "../ai";
+import { useAi } from "../useAi";
+import { AiError, AiPanel, CopyButton } from "../components/Ai";
 
 export function Queue({ tickets, onCheck }: { tickets: Ticket[]; onCheck: (id: string) => void }) {
   const all = useMemo(() => openQueue(tickets), [tickets]);
@@ -13,6 +16,16 @@ export function Queue({ tickets, onCheck }: { tickets: Ticket[]; onCheck: (id: s
       (where === "all" || (where === "eng" ? /engineering/i.test(q.t.status) : !/engineering/i.test(q.t.status))) &&
       (!agent || q.t.agent === agent),
   );
+  const plan = useAi<QueuePlan>();
+  const top = rows.slice(0, 8);
+  const runPlan = () =>
+    plan.run(async () => {
+      const r = await ai("queuePlan", {
+        tickets: top.map(({ t, ageDays, reasons }) => ({ id: t.id, issue: t.description, category: t.category, client: t.clientName, priority: t.priority, status: t.status, ageDays: Math.round(ageDays * 10) / 10, handoffs: t.engHandoffs, engineeringVerdict: t.engOutcome, flags: reasons })),
+      });
+      return { items: r.items.filter((i) => all.some((q) => q.t.id === i.id)) };
+    });
+
   const withEng = all.filter((q) => /engineering/i.test(q.t.status)).length;
   const stale = all.filter((q) => q.reasons.includes("With engineering over 3 days")).length;
   const bounced = all.filter((q) => q.t.engHandoffs >= 2).length;
@@ -26,7 +39,50 @@ export function Queue({ tickets, onCheck }: { tickets: Ticket[]; onCheck: (id: s
           age, priority, time with engineering and bounces.
         </p>
       </section>
-      <section className="panel">
+      <AiPanel
+        title="Today's action plan"
+        note="For the 8 riskiest tickets in the current filter: a next step for the owner and a client update to review and send."
+        action={
+          <button className="btn" onClick={runPlan} disabled={plan.busy || !top.length}>
+            {plan.busy ? "Planning..." : "Plan my day"}
+          </button>
+        }
+      >
+        <AiError message={plan.error} />
+        {plan.data && (
+          <div className="scroll-x">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Next action</th>
+                  <th>Client update</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {plan.data.items.map((i) => {
+                  const q = all.find((x) => x.t.id === i.id)!;
+                  return (
+                    <tr key={i.id}>
+                      <td className="mono">
+                        {i.id}
+                        <div className="muted-text">{q.t.agent}</div>
+                      </td>
+                      <td>{i.nextAction}</td>
+                      <td>{i.clientUpdate}</td>
+                      <td>
+                        <CopyButton text={i.clientUpdate} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AiPanel>
+      <section className="panel scroll-x">
         <div className="toolbar">
           <div className="seg-btns" role="group" aria-label="Who has the ticket">
             {(["all", "l1", "eng"] as const).map((w) => (
