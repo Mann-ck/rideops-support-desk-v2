@@ -1,0 +1,7 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "installCommand": "npm install --ignore-scripts && node node_modules/esbuild/install.js",
+  "framework": "vite",
+  "rootDirectory": "rideops_dashboard/frontend"
+}
